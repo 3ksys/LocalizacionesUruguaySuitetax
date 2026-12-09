@@ -48,10 +48,10 @@
  *       newRecord.setValue en lugar de afterSubmit + record.submitFields. Con eso
  *       desaparece la segunda escritura y ignoreMandatoryFields deja de aplicar
  *       (Producto: no hace falta ignorar los obligatorios en este script).
- *   SUI-A3 (parte UserEvent): si no hay una tasa valida y el campo todavia esta
- *       vacio, se frena el guardado con un error explicito. Si el campo ya tiene
- *       valor, se registra el motivo y se conserva el valor (no se bloquea la
- *       edicion de un documento viejo). La parte Client Script no esta en este archivo.
+ *   SUI-A3 (parte UserEvent): si no hay una tasa valida se frena el guardado con
+ *       un error explicito, haya o no valor previo en el campo (decision de
+ *       Mobeats 2026-12-09: ante cualquier falla, que falle siempre). La parte
+ *       Client Script no esta en este archivo.
  *
  * Pendientes de este script:
  *   D6  columnas de SS por nombre — bloqueado por duda abierta #3.
@@ -72,7 +72,7 @@ define(['L598/utilities', 'N/runtime', 'N/currency', 'N/error'],
 
         /**
          * SUI-A1 + SUI-A4: el valor se setea antes de persistir (newRecord.setValue).
-         * SUI-A3: sin tasa valida y con el campo vacio, se frena el guardado.
+         * SUI-A3: sin tasa valida se frena el guardado.
          */
         function beforeSubmit(scriptContext) {
 
@@ -126,17 +126,15 @@ define(['L598/utilities', 'N/runtime', 'N/currency', 'N/error'],
                 return;
             }
 
-            // SUI-A3: no hay tasa valida
+            // SUI-A3: no hay tasa valida, se frena el guardado siempre
             const valorActual = objRecord.getValue({ fieldId: 'custbody_l598_valor_unidad_indexada' });
             log.error(proceso, proceso + ' - No se obtuvo una tasa de Unidad Indexada valida (rate: ' + rate + '). Valor actual del campo: ' + valorActual);
 
-            if (utilities.isEmpty(valorActual)) {
-                throw error.create({
-                    name: 'L598_UI_SIN_TASA_VALIDA',
-                    message: 'No se pudo obtener la cotización de la Unidad Indexada (UI). La transacción no se guardó: verifique la configuración de la UI y vuelva a intentar.',
-                    notifyOff: true
-                });
-            }
+            throw error.create({
+                name: 'L598_UI_SIN_TASA_VALIDA',
+                message: 'No se pudo obtener la cotización de la Unidad Indexada (UI). La transacción no se guardó: verifique la configuración de la UI y vuelva a intentar.',
+                notifyOff: true
+            });
         }
 
         /**
