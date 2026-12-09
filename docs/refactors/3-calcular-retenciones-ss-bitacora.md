@@ -222,3 +222,17 @@ Estado ANTES: SIN INFORMAR A DGI, 09/11/2026, proveedor "a proveedor 12", USD. *
 - **Validación:** `tools/arnes-grupo-a.js`, sección CRT-A7. Con 0, 1, 999 y 1000 filas lee lo mismo que antes; con 1001 lee 1001 (antes 1000) y con 2500 lee 2500 (antes 1000); orden preservado; la excepción de la búsqueda se propaga. No probado en la cuenta: no hay volumen de más de 1000 detalles.
 - **Subido a la cuenta (2026-12-09):** archivo 15573, 134.261 → 135.453 bytes (igual al local). Contenido publicado: `obtenerTodosLosResultados` y sus 2 usos; A3 y A4 siguen revertidos; A5, B1 y U1 presentes.
 - **Producto:** Alexander Huaman aprobó (planilla 2026-12-09). Va junto con CRT-A9, ya aplicado.
+
+## CRT-A10 U3 — política ante fallas de los Suitelets — 2026-12-09
+
+- **Decisiones (D1 a D4 de la propuesta):** Mobeats dio por buenas las opciones por defecto el 2026-12-09; Producto aprobó la contrapropuesta con condiciones pero no respondió D1 a D4. **Pendiente confirmarlas con Tekiio.**
+- **Cambio (`7dee14e`):**
+  - `motivoDeFalla(response, devuelveId)`: criterio único de falla (sin respuesta, código distinto de 200, body no JSON, `{error}`, y respuesta sin id en Crear Resguardo y Crear Pago Factura). `invocarSuitelet` lo usa y mantiene los mismos logs que U1.
+  - **D1:** una falla de Crear Retención Detalle (excepción o respuesta con error) se registra y el flujo sigue.
+  - **D2:** si Crear Resguardo falla, no se llama a Crear Pago Factura. Antes: un `{error}` con 200 no cortaba nada y el pago seguía.
+  - **D3:** las fallas quedan en `custbody_l598_estado_retencion` de la transacción (hasta 300 caracteres, separadas por " | "). Sin fallas, si el campo tenía un estado anterior se limpia. Si el campo no existe en la cuenta, la escritura falla en un `try/catch` y solo queda en el log: el flujo no se afecta. **El campo hay que crearlo en la cuenta** (Vendor Bill y Vendor Credit).
+  - **D4:** el link `custbody_l598_link_retencion` se graba inmediatamente después de crear la URU-Retención, antes de llamar a los Suitelets 2 a 4.
+  - `procesarPostRetencion` extrae el tramo posterior al guardado de la retención (Resguardo, pago y estado), solo para poder probarlo.
+- **Validación:** `tools/arnes-grupo-a.js`, sección "CRT-A10 U3": 12 escenarios (todo OK, con y sin estado previo; Resguardo con `{error}`, vacío, 500, no JSON y excepción; sin configuración de Resguardo; Pago con `{error}` y excepción; falla previa de Detalle; escritura del estado que lanza) más el orden del link.
+- **Qué no cambia:** la llamada 1 (Calcular Retenciones) solo se registra en el log, como en U1; sus respuestas con `{error}` pueden ser de negocio y no se llevan al campo.
+- **Faltan:** U2 (contrato de respuesta uniforme en los 4 Suitelets, que están publicados sin login) y U4 (medición de governance). No probado de punta a punta en la cuenta: la búsqueda guardada id 20 impide ejecutar el flujo.

@@ -675,8 +675,8 @@ console.log('\n=== CRT-A7 obtenerTodosLosResultados (filas leidas de un ResultSe
 // simulados. Cada fila: que Suitelets se llaman y que queda escrito en custbody_l598_estado_retencion.
 console.log('\n=== CRT-A10 U3: politica ante fallas (D1 a D4) ===');
 {
-  const REV_U3 = 'WORKTREE';
-  const fuente = require('fs').readFileSync(FILE.crt, 'utf8');
+  const REV_U3 = '7dee14e';
+  const fuente = execFileSync('git', ['show', REV_U3 + ':' + FILE.crt], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const ok = (cuerpo) => ({ code: 200, body: JSON.stringify(cuerpo) });
   const escenarios = [
     // [nombre, config resguardo, resguardo, pago, estado previo, fallas previas de Detalle, submitFields estado lanza]
