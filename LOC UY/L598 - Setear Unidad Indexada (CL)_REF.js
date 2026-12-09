@@ -1,5 +1,5 @@
 /**
- * @NApiVersion 2.x
+ * @NApiVersion 2.1
  * @NAmdConfig /SuiteScripts/configuration_l598.json
  * @NScriptType ClientScript
  * @NModuleScope Public
