@@ -25,12 +25,12 @@ Carpeta `SuiteScripts > Refactor LOC URU - Mobeats`, sobre el mismo id. Verifica
 
 | Archivo | Bytes | SHA-256 (primeros 16) | ✔ |
 |---|---|---|---|
-| `L598 - Calcular Retenciones (SS)V2_REF.js` | 137.068 | `7bba9f524a8f40df` | [ ] |
-| `L598 - Asignar Rubro IVA_REF.js` | 30.396 | `58dd29784c07fe7f` | [ ] |
-| `L598 -Transacción (Servidor)_REF.js` | 99.503 | `92a20e1c4fac61bd` | [ ] |
-| `L598 - Conexion Directa FE (SS)_REF.js` | 374.991 | `e0bf5d1e9226f97f` | [ ] |
+| `L598 - Calcular Retenciones (SS)V2_REF.js` | 140.318 | `cd98d5a13635d1ef` | [x] 2026-12-09. Versión posterior al 26/11: suma CRT-A7 y CRT-A10 U3 (no es el `991a8e6`). |
+| `L598 - Asignar Rubro IVA_REF.js` | 30.396 | `58dd29784c07fe7f` | [x] 2026-12-09 |
+| `L598 -Transacción (Servidor)_REF.js` | 99.503 (CRLF) / 96.963 (LF) | `92a20e1c4fac61bd` (CRLF) / `77526753709ba3c5` (LF) | [x] 2026-12-09, subido con LF: 96.963 en la cuenta |
+| `L598 - Conexion Directa FE (SS)_REF.js` | 374.991 (CRLF) / 370.720 (LF) | `e0bf5d1e9226f97f` (CRLF) / `04f5270cf39df4f1` (LF) | [x] 2026-12-09, subido con LF: 370.720 en la cuenta |
 
-> Los bytes corresponden a la copia de trabajo local (fin de línea CRLF). Si se sube desde otra copia, recalcular.
+> Los bytes del plan original corresponden a una copia de trabajo con CRLF. El 2026-12-09 se subieron las copias del repo con LF (mismo contenido, otro tamaño); se agregan ambos valores. El de Calcular Retenciones es el de la versión con CRT-A7 y CRT-A10 U3 (ver [bitácora CRT](refactors/3-calcular-retenciones-ss-bitacora.md)).
 
 - [ ] Reabrir cada script record y confirmar que los entry points no cambiaron.
 
@@ -38,8 +38,8 @@ Carpeta `SuiteScripts > Refactor LOC URU - Mobeats`, sobre el mismo id. Verifica
 
 Con **`New Parameter`** (no el editor en línea), tipo **Checkbox**, **desmarcados** por defecto:
 
-- [ ] `custscript_l598_trs_diag_a1_ref` en el script de Transacción (Servidor) `_REF`.
-- [ ] `custscript_l598_cdf_ref_diag_b2` en el script 706 (Conexion Directa FE `_REF`).
+- [x] `custscript_l598_trs_diag_a1_ref` en el script de Transacción (Servidor) `_REF` (script 704). Creado el 2026-12-09, Check Box, desmarcado.
+- [x] `custscript_l598_cdf_ref_diag_b2` en el script 706 (Conexion Directa FE `_REF`). Creado el 2026-12-09, Check Box, desmarcado.
 
 Si el parámetro no existe o está desmarcado, el diagnóstico no corre.
 
@@ -47,13 +47,13 @@ Si el parámetro no existe o está desmarcado, el diagnóstico no corre.
 
 Copiar la configuración del deployment original de Invoice (`Event Type`, `Execute As Role`, `Log Level`, valores de parámetros), con `Status = Testing` y audiencia solo Mobeats:
 
-- [ ] `customdeploy_l598_trs_ref_invoice` (necesario para TRS-D1 y TRS-A1: los grupos y descuentos están en ventas).
-- [ ] `customdeploy_l598_cdf_ref_invoice` (opcional: solo para el diagnóstico de CDF-B2 en facturas).
+- [x] `customdeploy_l598_trs_ref_invoice` (necesario para TRS-D1 y TRS-A1: los grupos y descuentos están en ventas). Creado el 2026-12-09 (id 361): Invoice, Testing, Log Debug, Execute As Administrator (igual que el original `customdeploy_l598_transaccion_servidor`), audiencia solo URU-Contador Suitetax (Mobeats).
+- [ ] `customdeploy_l598_cdf_ref_invoice` (opcional: solo para el diagnóstico de CDF-B2 en facturas). **No creado (2026-12-09):** el original (`customdeploy3`, Released, Administrator, Debug, audiencia URU - Contador y Administrator) lleva valores de parámetros que habría que copiar a mano, y el script tiene `afterSubmit`: guardar una factura con ese deployment activo para Mobeats podría disparar la conexión con el proveedor de FE. F3 y F4 quedan sin ejecutar salvo decisión en contrario.
 
 ### 2.4 Verificaciones previas a TRS-D1
 
-- [ ] **El original de Transacción (Servidor) no corre en Invoice para el usuario de Mobeats** (audiencia de sus deployments). Si corre, escribe los códigos de impuesto y tapa el efecto de TRS-D1.
-- [ ] **Seteo de Tax Codes corre en Invoice para el usuario de Mobeats.** Con TRS-D1 es el único que escribe `custcol_l598_codigo_impuesto` / `_tasa_impuesto`. En Vendor Bill se encontró que su original corre solo para Administrador ([caracterización STC](caracterizacion/1-seteo-de-tax-codes.md)). Si en Invoice pasa lo mismo, usar el deployment de Invoice del `_REF` de STC; si no, las columnas quedan vacías por la prueba, no por el cambio.
+- [x] **El original de Transacción (Servidor) no corre en Invoice para el usuario de Mobeats** (audiencia de sus deployments). Si corre, escribe los códigos de impuesto y tapa el efecto de TRS-D1. **Verificado 2026-12-09:** `customdeploy_l598_transaccion_servidor` (Invoice, Released) tiene audiencia solo "URU - Contador" y "Administrator"; Mobeats no está.
+- [x] **Seteo de Tax Codes corre en Invoice para el usuario de Mobeats.** **Verificado 2026-12-09: NO corría.** El original (`customdeploy1`, Released) tiene audiencia solo "Administrator" y "URU - Contador", y el deployment de Invoice del `_REF` (`customdeploy_l598_stc_ref_invoice`, id 335, Testing) tenía la **audiencia vacía**. Se agregó el rol URU-Contador Suitetax (Mobeats) a la audiencia del 335 (sin otros cambios) para que escriba las columnas en las pruebas de TRS-D1. Texto original de la verificación: Con TRS-D1 es el único que escribe `custcol_l598_codigo_impuesto` / `_tasa_impuesto`. En Vendor Bill se encontró que su original corre solo para Administrador ([caracterización STC](caracterizacion/1-seteo-de-tax-codes.md)). Si en Invoice pasa lo mismo, usar el deployment de Invoice del `_REF` de STC; si no, las columnas quedan vacías por la prueba, no por el cambio.
 
 ---
 
