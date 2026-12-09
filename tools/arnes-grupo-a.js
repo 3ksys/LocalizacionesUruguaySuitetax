@@ -18,7 +18,8 @@ const FILE = {
   trs: 'LOC UY/L598 -Transacción (Servidor)_REF.js',
   crt: 'LOC UY/L598 - Calcular Retenciones (SS)V2_REF.js',
   cdf: 'LOC UY/L598 - Conexion Directa FE (SS)_REF.js',
-  ari: 'LOC UY/L598 - Asignar Rubro IVA_REF.js'
+  ari: 'LOC UY/L598 - Asignar Rubro IVA_REF.js',
+  sui: 'LOC UY/L598 - Setear Unidad Indexada_REF.js'
 };
 const isEmpty = (v) => v === '' || v === null || v === undefined || v === 'null' || v === 'undefined';
 
@@ -601,4 +602,70 @@ console.log('\n=== CDF-B2 diagnostico de solo lectura (diagnosticoB2) ===');
   const { t, logs } = cargarConAudit(() => [{}, search, {}, { getCurrentScript: () => ({ getParameter: () => true }) }, {}, {}, {}, {}, {}, {}, {}]);
   t.diagnosticoB2({ newRecord: mkRec() }, mkRec(), 'itemfulfillment', 9);
   console.log('   ejemplo:', logs[0][2].slice(0, 420) + '...');
+}
+
+// ---- SUI-A1 + SUI-A4 + SUI-A3 (UserEvent) ----
+// Antes: afterSubmit + record.submitFields (con ignoreMandatoryFields). Despues: beforeSubmit + newRecord.setValue.
+// Se ejecuta la funcion REAL de cada revision con N/currency, searchSavedPro y el registro simulados y se compara
+// el valor que queda escrito en custbody_l598_valor_unidad_indexada.
+console.log('\n=== SUI-A1 / A4 / A3: valor escrito en custbody_l598_valor_unidad_indexada ===');
+{
+  const REV_SUI = { antes: 'HEAD', despues: 'WORKTREE' };
+  const escenarios = [
+    // [nombre, tipoContexto, config FE TAFACE?, rate de la SS de config UI, rate de exchangeRate, valor actual del campo]
+    ['create, exchangeRate 1234.5678', 'create', false, null, 1234.5678, ''],
+    ['edit, exchangeRate 1234.5678', 'edit', false, null, 1234.5678, '999'],
+    ['create, TAFACE, rate SS "1500.25"', 'create', true, '1500.25', null, ''],
+    ['xedit (se ignora)', 'xedit', false, null, 1234.5678, ''],
+    ['delete (se ignora)', 'delete', false, null, 1234.5678, ''],
+    ['rate 0, campo vacio', 'create', false, null, 0, ''],
+    ['rate "abc", campo vacio', 'create', true, 'abc', null, ''],
+    ['rate "" (SS sin dato), campo vacio', 'create', true, '', null, ''],
+    ['exchangeRate lanza, campo vacio', 'create', false, null, 'LANZA', ''],
+    ['rate 0, campo ya con valor 777', 'edit', false, null, 0, '777'],
+    ['exchangeRate lanza, campo con 777', 'edit', false, null, 'LANZA', '777']
+  ];
+  const correr = (rev, [, tipo, taface, rateSS, rateEx, actual]) => {
+    const escrito = []; const logs = [];
+    const utilities = { isEmpty, l598esOneworld: () => false,
+      searchSavedPro: (id) => ({ error: false, objRsponseFunction: { search: { columns: [0, 1, 'c'] },
+        result: [{ getValue: () => (id === 'customsearch_l598_config_fe_seteo_ui' ? (taface ? 'TAFACE' : 'OTRO') : rateSS) }] } }) };
+    const runtime = { getCurrentScript: () => ({ getParameter: () => 'TAFACE' }) };
+    const currency = { exchangeRate: () => { if (rateEx === 'LANZA') throw new Error('boom'); return rateEx; } };
+    const record = { submitFields: (o) => escrito.push(o.values.custbody_l598_valor_unidad_indexada + ' [ignoreMandatoryFields=' + o.options.ignoreMandatoryFields + ']') };
+    const error = { create: (o) => Object.assign(new Error(o.message), { name: o.name }) };
+    const newRecord = { id: 5, type: 'invoice', getValue: ({ fieldId }) => (fieldId === 'custbody_l598_valor_unidad_indexada' ? actual : ''),
+      setValue: (o) => escrito.push(o.value + ' [setValue]') };
+    const log = { debug() {}, audit() {}, error(_t, m) { logs.push(String(m)); } };
+    let src = rev === 'WORKTREE' ? require('fs').readFileSync(FILE.sui, 'utf8') : execFileSync('git', ['show', `${rev}:${FILE.sui}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const idx = [...src.matchAll(/\n\s*return \{\s*\n/g)].pop().index;
+    src = src.slice(0, idx) + '\nglobalThis.__t={afterSubmit:typeof afterSubmit!=="undefined"?afterSubmit:null,beforeSubmit:typeof beforeSubmit!=="undefined"?beforeSubmit:null};\n' + src.slice(idx);
+    let factory; new Function('define', 'log', src)((_d, fn) => { factory = fn; }, log);
+    if (rev === 'WORKTREE') factory(utilities, runtime, currency, error); else factory(record, utilities, runtime, currency);
+    const ue = globalThis.__t.beforeSubmit || globalThis.__t.afterSubmit;
+    let lanza = '';
+    try { ue({ type: tipo, newRecord }); } catch (e) { lanza = ' LANZA: ' + e.name; }
+    return (escrito.length ? escrito.join(', ') : '(no escribe)') + lanza;
+  };
+  for (const e of escenarios) fila(e[0], correr(REV_SUI.antes, e).slice(0, 48), correr(REV_SUI.despues, e));
+}
+
+// ---- CRT-A7 paginacion ----
+// Antes: getRange({start:0, end:1000}) una sola vez (se perdian las filas desde la 1001). Despues: obtenerTodosLosResultados.
+// Se ejecuta la funcion REAL con un ResultSet simulado de N filas.
+console.log('\n=== CRT-A7 obtenerTodosLosResultados (filas leidas de un ResultSet de N filas) ===');
+{
+  const t = cargar('crt', 'WORKTREE', ['obtenerTodosLosResultados'], injCrt({})).t;
+  const resultSet = (n) => ({ getRange: ({ start, end }) => Array.from({ length: Math.max(0, Math.min(end, n) - start) }, (_, i) => start + i) });
+  for (const n of [0, 1, 999, 1000, 1001, 2500]) {
+    const antes = resultSet(n).getRange({ start: 0, end: 1000 }).length;
+    const r = t.obtenerTodosLosResultados(resultSet(n));
+    const enOrden = r.every((v, i) => v === i);
+    fila(`ResultSet de ${n} filas`, `antes lee ${antes}`, `despues lee ${r.length} (orden ${enOrden ? 'OK' : 'ROTO'}${r.length === n ? ', completo' : ', INCOMPLETO'})`);
+  }
+  let lanza = '(no lanza)';
+  try { t.obtenerTodosLosResultados({ getRange() { throw new Error('SSS_SEARCH_ERROR'); } }); } catch (e) { lanza = 'lanza ' + e.message; }
+  fila('la busqueda lanza una excepcion', 'propaga', lanza);
+  const fuente = require('fs').readFileSync(FILE.crt, 'utf8');
+  fila('usos de obtenerTodosLosResultados (sitios)', 'n/a', (fuente.match(/obtenerTodosLosResultados\(/g) || []).length - 1);
 }

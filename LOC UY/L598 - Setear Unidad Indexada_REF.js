@@ -43,16 +43,26 @@
  * este archivo reemplace al original, volver los valores de esas constantes a
  * los IDs originales. Ver docs/carga-y-deploy-de-scripts.md.
  *
+ * Cambios aplicados (Grupo A, aprobados por Producto, 2026-12):
+ *   SUI-A1 + SUI-A4 (van juntos): el valor se setea en beforeSubmit con
+ *       newRecord.setValue en lugar de afterSubmit + record.submitFields. Con eso
+ *       desaparece la segunda escritura y ignoreMandatoryFields deja de aplicar
+ *       (Producto: no hace falta ignorar los obligatorios en este script).
+ *   SUI-A3 (parte UserEvent): si no hay una tasa valida y el campo todavia esta
+ *       vacio, se frena el guardado con un error explicito. Si el campo ya tiene
+ *       valor, se registra el motivo y se conserva el valor (no se bloquea la
+ *       edicion de un documento viejo). La parte Client Script no esta en este archivo.
+ *
  * Pendientes de este script:
  *   D6  columnas de SS por nombre — bloqueado por duda abierta #3.
  *   B1  SS -> SuiteQL/N/cache — 🔴 requiere aprobación de Tekiio.
  *   B2  memoizar l598esOneworld — vía utilities_REF, coordinado.
- *   A1-A4 — registro de aprobaciones.
+ *   A2  Client Script — registro de aprobaciones.
  * ============================================================================
  */
-define(['N/record', 'L598/utilities', 'N/runtime', 'N/currency'],
+define(['L598/utilities', 'N/runtime', 'N/currency', 'N/error'],
 
-    function (record, utilities, runtime, currency) {
+    function (utilities, runtime, currency, error) {
 
         const proceso = "Setear Unidad Indexada";
 
@@ -60,63 +70,72 @@ define(['N/record', 'L598/utilities', 'N/runtime', 'N/currency'],
         // (List/Record → URU-Tipo Integración). Ver header.
         const PARAM_TIPO_INTEGRACION_FE = 'custscript_l598_set_ui_tipo_fe_ref';
 
-        function afterSubmit(scriptContext) {
+        /**
+         * SUI-A1 + SUI-A4: el valor se setea antes de persistir (newRecord.setValue).
+         * SUI-A3: sin tasa valida y con el campo vacio, se frena el guardado.
+         */
+        function beforeSubmit(scriptContext) {
+
+            if (scriptContext.type !== 'create' && scriptContext.type !== 'edit') {
+                return;
+            }
 
             const currScript = runtime.getCurrentScript();
+            const objRecord = scriptContext.newRecord;
+            let rate;
 
             try {
 
-                if (scriptContext.type === 'create' || scriptContext.type === 'edit') {
+                const parametroTipoIntegracionFE = currScript.getParameter(PARAM_TIPO_INTEGRACION_FE);
 
-                    const parametroTipoIntegracionFE = currScript.getParameter(PARAM_TIPO_INTEGRACION_FE);
+                // Get Data From Transaction
+                const isOneWorld = utilities.l598esOneworld();
 
-                    // Get Data From Transaction
-                    const recId = scriptContext.newRecord.id;
-                    const recType = scriptContext.newRecord.type;
-                    const objRecord = scriptContext.newRecord;
-                    const isOneWorld = utilities.l598esOneworld();
-
-                    let subsidiaria = '';
-                    if (isOneWorld) {
-                        subsidiaria = objRecord.getValue({ fieldId: 'subsidiary' });
-                    }
-
-                    const resultConfigFETaface = getConfigFE(parametroTipoIntegracionFE, subsidiaria, isOneWorld);
-
-                    let rate;
-                    // Se verifica si la configuración de FE es de TAFACE
-                    if (resultConfigFETaface) {
-
-                        // Se setean la unidad indexada predeterminada del RT URU-Configuración Unidad Indexada
-                        rate = getConfigUnidadIndexada();
-
-                    } else {
-
-                        // Se setean la unidad indexada desde el tipo de cambio registrado en NS
-                        // Get Exchange Rate For UNIDAD INDEXADA
-                        rate = currency.exchangeRate({
-                            source: 'UI',
-                            target: 'UYU'
-                        });
-                    }
-
-                    if (!utilities.isEmpty(rate) && !isNaN(rate) && parseFloat(rate) > 0) {
-                        //Update Transaction
-                        record.submitFields({
-                            type: recType,
-                            id: recId,
-                            values: {
-                                custbody_l598_valor_unidad_indexada: rate
-                            },
-                            options: {
-                                enableSourcing: false,
-                                ignoreMandatoryFields: true //Ignora los campos obligatorios
-                            }
-                        });
-                    }
+                let subsidiaria = '';
+                if (isOneWorld) {
+                    subsidiaria = objRecord.getValue({ fieldId: 'subsidiary' });
                 }
+
+                const resultConfigFETaface = getConfigFE(parametroTipoIntegracionFE, subsidiaria, isOneWorld);
+
+                // Se verifica si la configuración de FE es de TAFACE
+                if (resultConfigFETaface) {
+
+                    // Se setean la unidad indexada predeterminada del RT URU-Configuración Unidad Indexada
+                    rate = getConfigUnidadIndexada();
+
+                } else {
+
+                    // Se setean la unidad indexada desde el tipo de cambio registrado en NS
+                    // Get Exchange Rate For UNIDAD INDEXADA
+                    rate = currency.exchangeRate({
+                        source: 'UI',
+                        target: 'UYU'
+                    });
+                }
+
             } catch (e) {
                 log.error(proceso, proceso + '- Netsuite Exception - Detalles Error: ' + JSON.stringify(e.message));
+            }
+
+            if (!utilities.isEmpty(rate) && !isNaN(rate) && parseFloat(rate) > 0) {
+                objRecord.setValue({
+                    fieldId: 'custbody_l598_valor_unidad_indexada',
+                    value: parseFloat(rate)
+                });
+                return;
+            }
+
+            // SUI-A3: no hay tasa valida
+            const valorActual = objRecord.getValue({ fieldId: 'custbody_l598_valor_unidad_indexada' });
+            log.error(proceso, proceso + ' - No se obtuvo una tasa de Unidad Indexada valida (rate: ' + rate + '). Valor actual del campo: ' + valorActual);
+
+            if (utilities.isEmpty(valorActual)) {
+                throw error.create({
+                    name: 'L598_UI_SIN_TASA_VALIDA',
+                    message: 'No se pudo obtener la cotización de la Unidad Indexada (UI). La transacción no se guardó: verifique la configuración de la UI y vuelva a intentar.',
+                    notifyOff: true
+                });
             }
         }
 
@@ -174,6 +193,6 @@ define(['N/record', 'L598/utilities', 'N/runtime', 'N/currency'],
         }
 
         return {
-            afterSubmit: afterSubmit
+            beforeSubmit: beforeSubmit
         };
     });

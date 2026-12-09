@@ -521,6 +521,32 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
     });
     return convertToBoolean(rta);
   }
+  /**
+   * CRT-A7: lee un ResultSet completo paginando de a 1000 (el maximo de getRange por llamada).
+   * Antes se leia solo getRange({start:0, end:1000}) y pasadas las 1000 filas el resto se perdia sin aviso.
+   * Por debajo de 1000 filas devuelve lo mismo, en el mismo orden. Una excepcion de la busqueda se propaga igual que antes.
+   * @param {*} resultSet resultado de search.run()
+   * @returns {*[]} todas las filas, en el orden en que las devuelve la busqueda
+   */
+  function obtenerTodosLosResultados(resultSet) {
+    const PASO = 1000;
+    const resultados = [];
+    let indice = 0;
+    let pagina;
+
+    do {
+      pagina = resultSet.getRange({ start: indice, end: indice + PASO });
+
+      for (let i = 0; pagina && i < pagina.length; i++) {
+        resultados.push(pagina[i]);
+      }
+
+      indice += PASO;
+    } while (pagina && pagina.length === PASO);
+
+    return resultados;
+  }
+
   function convertToBoolean(maybeString) {
     return ((isEmpty(maybeString) || maybeString == "F" || maybeString == false) ? false : true);
   }
@@ -2166,14 +2192,12 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
             summary: search.Summary.MAX
           });
 
-          const result = search.create({
+          // CRT-A7: era getRange({start:0, end:1000}) sin paginar
+          const result = obtenerTodosLosResultados(search.create({
             type: "customrecord_l598_ret_detalle",
             filters: filters,
             columns: columns
-          }).run().getRange({
-            start: 0,
-            end: 1000
-          });
+          }).run());
 
           const customRecords = {
             columns: columns,
@@ -2338,6 +2362,7 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
 
       const resultadoSearch = loadSearch.run();
 
+      // CRT-A7: no se pagina; solo se pregunta si existe al menos una fila (length > 0), con la primera pagina alcanza.
       const searchResults = resultadoSearch.getRange({
         start: 0,
         end: 1000
@@ -2437,12 +2462,8 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
 
       const resultadoSearch = loadSearch.run();
 
-
-      const searchResults = resultadoSearch.getRange({
-        start: 0,
-        end: 1000
-      });
-
+      // CRT-A7: era getRange({start:0, end:1000}) sin paginar
+      const searchResults = obtenerTodosLosResultados(resultadoSearch);
 
       const arrayIdUruRetencion = new Array();
 
