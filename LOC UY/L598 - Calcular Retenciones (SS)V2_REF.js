@@ -105,6 +105,9 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
   const CLIENT_SCRIPT_LIBS = '/SuiteBundles/Bundle 475567/L598 - Calcular Retenciones (LIBS)V2.js';
   /*global define */
   /* eslint-disable no-magic-numbers */
+  // CRT-A10 / D3: campo de la transaccion donde se deja la falla de los Suitelets (ver bitacora CRT)
+  const CAMPO_ESTADO_RETENCION = "custbody_l598_estado_retencion";
+
   function isEmpty(value) {
 
     return value === "" || value === null || value === undefined || value === "null" || value === "undefined";
@@ -1073,10 +1076,39 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
      * Función l598afterSubmit
      */
   /**
+   * CRT-A10 / U3 - Devuelve el motivo por el que la respuesta de un Suitelet cuenta como falla, o null si salio bien.
+   * Los Suitelets atrapan sus excepciones y responden 200 con {error: "..."}, por eso se mira el body y no solo el codigo.
+   * @param {Object} response respuesta de https.post
+   * @param {boolean} devuelveId true si el Suitelet responde con el id del registro creado (Crear Resguardo y
+   *                             Crear Pago Factura): una respuesta vacia es una falla silenciosa
+   * @returns {string|null}
+   */
+  function motivoDeFalla(response, devuelveId) {
+    if (isEmpty(response)) {
+      return "sin respuesta";
+    }
+    if (response.code !== 200) {
+      return "codigo HTTP " + response.code;
+    }
+    try {
+      const cuerpo = JSON.parse(response.body);
+      if (!isEmpty(cuerpo) && !isEmpty(cuerpo.error) && cuerpo.error !== false) {
+        return "el Suitelet respondio error: " + (typeof cuerpo.error === "string" ? cuerpo.error : (cuerpo.mensaje || JSON.stringify(cuerpo.error)));
+      }
+      if (devuelveId && isEmpty(cuerpo)) {
+        return "el Suitelet no devolvio el id del registro creado";
+      }
+    } catch (e) {
+      return "el body no es JSON valido";
+    }
+    return null;
+  }
+
+  /**
    * CRT-A10 / U1 - Envuelve https.post hacia los Suitelets de retenciones para dejar
    * en el log el motivo cuando la respuesta no es una respuesta valida. NO cambia el flujo:
    * devuelve la respuesta cruda, relanza las excepciones de https.post y no decide nada
-   * (la politica de que hacer ante una falla queda para U3, a definir por Tekiio en D1-D4).
+   * (la politica de que hacer ante una falla vive en procesarPostRetencion, U3).
    * Los Suitelets atrapan sus errores y responden 200, por eso se mira tambien el body.
    * @param {Object} datos nombre, url, body, idTransaccion (solo para el log)
    * @returns {Object} la respuesta de https.post, sin modificar
@@ -1095,21 +1127,7 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
       throw e;
     }
 
-    let motivo = null;
-    if (isEmpty(response)) {
-      motivo = "sin respuesta";
-    } else if (response.code !== 200) {
-      motivo = "codigo HTTP " + response.code;
-    } else {
-      try {
-        const cuerpo = JSON.parse(response.body);
-        if (!isEmpty(cuerpo) && !isEmpty(cuerpo.error) && cuerpo.error !== false) {
-          motivo = "el Suitelet respondio error: " + (typeof cuerpo.error === "string" ? cuerpo.error : (cuerpo.mensaje || JSON.stringify(cuerpo.error)));
-        }
-      } catch (e) {
-        motivo = "el body no es JSON valido";
-      }
-    }
+    const motivo = motivoDeFalla(response, false);
 
     if (motivo) {
       const cuerpoLog = (isEmpty(response) || isEmpty(response.body)) ? "" : String(response.body).substring(0, 1000);
@@ -1271,6 +1289,7 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
                       let totalRetIVA = 0.00;
                       const idCTRetencion = "customtransaction_l598_retencion";
                       let idRetencionNueva = null;
+                      const fallasSuitelets = [];
                       const retencionDetalle = [];
 
                       //TRANSACCION CON ESTADO
@@ -1735,6 +1754,17 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
 
                             idRetencionNueva = recRetencion.save();
 
+                            // CRT-A10 / D4: el link se graba apenas existe la URU-Retencion, antes de llamar a los
+                            // Suitelets 2 a 4, para que una falla posterior no deje una retencion huerfana
+                            // (sin vinculo en la factura) que se duplicaria en la proxima edicion.
+                            record.submitFields({
+                              type: tipoTransaccionOriginal,
+                              id: id_transactionOriginal,
+                              values: {
+                                "custbody_l598_link_retencion": idRetencionNueva
+                              }
+                            });
+
                             const objInformacionResguardo = {};
                             const informacionRetencionJson = JSON.stringify(retencionDetalle);
                             objInformacionResguardo['newRetencion'] = informacionRetencionJson;
@@ -1743,40 +1773,39 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
                                 deploymentId: "customdeploy_l598_crear_ret_detalle_slv2",
                                 returnExternalUrl: true
                               });
-                              // D3 (CRT-A10 U1) - antes se re-parseaba response.body (la respuesta de la
-                              // llamada 1, que ya se parseo arriba y no puede lanzar), descartando la
-                              // respuesta de este Suitelet. Ahora invocarSuitelet la valida y la deja en
-                              // el log; el flujo no depende de ella, igual que antes.
-                              invocarSuitelet({
-                                nombre: "Crear Retencion Detalle",
-                                url: suiteletUrlDetalle,
-                                body: objInformacionResguardo,
-                                idTransaccion: recId
-                              });
-                            
+                              // CRT-A10 / D1: si falla Crear Retencion Detalle se sigue con el resguardo y el pago y se
+                              // registra la falla (los detalles que faltan los procesa luego Pendiente Generar Retencion (MR)V2).
+                              try {
+                                const respuestaDetalle = invocarSuitelet({
+                                  nombre: "Crear Retencion Detalle",
+                                  url: suiteletUrlDetalle,
+                                  body: objInformacionResguardo,
+                                  idTransaccion: recId
+                                });
+                                const motivoDetalle = motivoDeFalla(respuestaDetalle, false);
+                                if (motivoDetalle) {
+                                  fallasSuitelets.push("Crear Retencion Detalle: " + motivoDetalle);
+                                }
+                              } catch (e) {
+                                fallasSuitelets.push("Crear Retencion Detalle: " + e.message);
+                              }
+
                           }
 
                           if (!isEmpty(idRetencionNueva)) {
-                            record.submitFields({
-                              type: tipoTransaccionOriginal,
-                              id: id_transactionOriginal,
-                              values: {
-                                "custbody_l598_link_retencion": idRetencionNueva
-                              }
-                            });
-                            const respuesta = calcularGenerarResguardoAutomaticamente(subsidiary);
-                            log.debug('respuesta', respuesta);
-                            if (respuesta) {
-                              generarResguardoAutomatico(idCTRetencion, idRetencionNueva);
-                            }
-                            aplicarPagoFacturaAutomatico({
+                            procesarPostRetencion({
+                              idCTRetencion: idCTRetencion,
+                              idRetencionNueva: idRetencionNueva,
                               subsidiaria: subsidiary,
                               recType: recType,
                               entity: entity,
                               moneda: informacionRetenciones.monedaTransaccionOriginal,
                               memo: tranidTransaccionOrigen,
-                              idRetencionNueva: idRetencionNueva,
-                              recId: recId
+                              recId: recId,
+                              tipoTransaccionOriginal: tipoTransaccionOriginal,
+                              idTransaccionOriginal: id_transactionOriginal,
+                              objRecord: objRecord,
+                              fallas: fallasSuitelets
                             });
                           }
 
@@ -2040,9 +2069,10 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
       body: objInformacionResguardo,
       idTransaccion: "retencion " + idRetencionNueva
     });
-    // D3 - la variable no se usaba; se conserva la llamada porque lanza si el
-    // body no es JSON valido y el catch externo lo registra.
-    JSON.parse(responseSL.body);
+    // CRT-A10 / U3: devuelve el motivo de la falla o null. Antes se hacia JSON.parse(responseSL.body)
+    // solo para que lanzara con un body no JSON; ahora motivoDeFalla lo cubre y ademas detecta
+    // {error} y la respuesta sin id (falla silenciosa).
+    return motivoDeFalla(responseSL, true);
   }
 
   /**
@@ -2077,12 +2107,87 @@ define(["N/log", "N/record", "N/search", "N/runtime", "N/error", "N/format", "N/
             body: objInformacionBill,
             idTransaccion: datos.recId
           });
-          // D3 - idem: se conserva la llamada, se quita la variable sin uso.
-          JSON.parse(responseSL.body);
+          // CRT-A10 / U3: devuelve el motivo de la falla o null (idem generarResguardoAutomatico).
+          return motivoDeFalla(responseSL, true);
         }
       }
     } catch (e) {
       log.error('l598afterSubmit', 'Error generando vendor payment. Exception detalles: ' + e.message);
+      return e.message;
+    }
+    return null;
+  }
+
+  /**
+   * CRT-A10 / U3 - Lo que sigue a la creacion de la URU-Retencion, con la politica aprobada por Producto:
+   *  - D2: si falla Crear Resguardo no se genera el pago (evita una factura pagada sin resguardo).
+   *  - D3: la falla queda en el campo custbody_l598_estado_retencion de la transaccion; si no hay fallas y el
+   *        campo tenia una falla anterior, se limpia.
+   * (D1 y D4 se resuelven en afterSubmit: la falla de Crear Retencion Detalle no corta el flujo y el link se graba
+   * antes de llamar a los Suitelets.) Las fallas de Crear Retencion Detalle llegan en datos.fallas.
+   * @param {Object} datos idCTRetencion, idRetencionNueva, subsidiaria, recType, entity, moneda, memo, recId,
+   *                       tipoTransaccionOriginal, idTransaccionOriginal, objRecord (newRecord), fallas (array, se completa)
+   */
+  function procesarPostRetencion(datos) {
+    const fallas = datos.fallas;
+    let resguardoOk = true;
+
+    const respuesta = calcularGenerarResguardoAutomaticamente(datos.subsidiaria);
+    log.debug('respuesta', respuesta);
+    if (respuesta) {
+      try {
+        const motivoResguardo = generarResguardoAutomatico(datos.idCTRetencion, datos.idRetencionNueva);
+        if (motivoResguardo) {
+          fallas.push("Crear Resguardo: " + motivoResguardo);
+          resguardoOk = false;
+        }
+      } catch (e) {
+        log.error('l598afterSubmit', "Error generando retenciones. Exception detalles: " + e.message);
+        fallas.push("Crear Resguardo: " + e.message);
+        resguardoOk = false;
+      }
+    }
+
+    if (resguardoOk) {
+      const motivoPago = aplicarPagoFacturaAutomatico({
+        subsidiaria: datos.subsidiaria,
+        recType: datos.recType,
+        entity: datos.entity,
+        moneda: datos.moneda,
+        memo: datos.memo,
+        idRetencionNueva: datos.idRetencionNueva,
+        recId: datos.recId
+      });
+      if (motivoPago) {
+        fallas.push("Crear Pago Factura: " + motivoPago);
+      }
+    } else {
+      log.error('CRT-A10 D2', "idTransaccion=" + datos.recId + " | no se genera el pago porque fallo Crear Resguardo");
+    }
+
+    actualizarEstadoRetencion(datos.tipoTransaccionOriginal, datos.idTransaccionOriginal, datos.objRecord, fallas);
+  }
+
+  /**
+   * CRT-A10 / D3 - Deja el resultado en custbody_l598_estado_retencion. Nunca lanza: si el campo no existe en la
+   * cuenta o la escritura falla, queda en el log y el flujo sigue como antes.
+   */
+  function actualizarEstadoRetencion(tipo, id, objRecord, fallas) {
+    try {
+      let texto = null;
+      if (fallas.length > 0) {
+        texto = fallas.join(" | ").substring(0, 300);
+      } else if (!isEmpty(objRecord.getValue(CAMPO_ESTADO_RETENCION))) {
+        texto = "";
+      }
+      if (texto === null) {
+        return;
+      }
+      const values = {};
+      values[CAMPO_ESTADO_RETENCION] = texto;
+      record.submitFields({ type: tipo, id: id, values: values });
+    } catch (e) {
+      log.error('CRT-A10 D3', "idTransaccion=" + id + " | no se pudo grabar " + CAMPO_ESTADO_RETENCION + ": " + e.message);
     }
   }
 

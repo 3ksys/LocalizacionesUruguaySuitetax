@@ -610,7 +610,7 @@ console.log('\n=== CDF-B2 diagnostico de solo lectura (diagnosticoB2) ===');
 // el valor que queda escrito en custbody_l598_valor_unidad_indexada.
 console.log('\n=== SUI-A1 / A4 / A3: valor escrito en custbody_l598_valor_unidad_indexada ===');
 {
-  const REV_SUI = { antes: '60d1168~1', despues: '60d1168' };
+  const REV_SUI = { antes: '60d1168~1', despues: '4973139' };
   const escenarios = [
     // [nombre, tipoContexto, config FE TAFACE?, rate de la SS de config UI, rate de exchangeRate, valor actual del campo]
     ['create, exchangeRate 1234.5678', 'create', false, null, 1234.5678, ''],
@@ -668,4 +668,62 @@ console.log('\n=== CRT-A7 obtenerTodosLosResultados (filas leidas de un ResultSe
   fila('la busqueda lanza una excepcion', 'propaga', lanza);
   const fuente = execFileSync('git', ['show', '60d1168:' + FILE.crt], { encoding: 'utf8', maxBuffer: 1 << 26 });
   fila('usos de obtenerTodosLosResultados (sitios)', 'n/a', (fuente.match(/obtenerTodosLosResultados\(/g) || []).length - 1);
+}
+
+// ---- CRT-A10 U3 (D1-D4) ----
+// Se ejecuta procesarPostRetencion REAL (Crear Resguardo -> Crear Pago Factura -> estado) con N/https, N/record y N/search
+// simulados. Cada fila: que Suitelets se llaman y que queda escrito en custbody_l598_estado_retencion.
+console.log('\n=== CRT-A10 U3: politica ante fallas (D1 a D4) ===');
+{
+  const REV_U3 = 'WORKTREE';
+  const fuente = require('fs').readFileSync(FILE.crt, 'utf8');
+  const ok = (cuerpo) => ({ code: 200, body: JSON.stringify(cuerpo) });
+  const escenarios = [
+    // [nombre, config resguardo, resguardo, pago, estado previo, fallas previas de Detalle, submitFields estado lanza]
+    ['todo OK, sin estado previo', true, () => ok(123), () => ok(456), '', [], false],
+    ['todo OK, con estado previo (se limpia)', true, () => ok(123), () => ok(456), 'falla vieja', [], false],
+    ['Resguardo responde {error}', true, () => ok({ error: 'sin detalles' }), () => ok(456), '', [], false],
+    ['Resguardo responde vacio (sin id)', true, () => ok(null), () => ok(456), '', [], false],
+    ['Resguardo responde 500', true, () => ({ code: 500, body: 'SSS_USAGE_LIMIT_EXCEEDED' }), () => ok(456), '', [], false],
+    ['Resguardo body no es JSON', true, () => ({ code: 200, body: '<html>login</html>' }), () => ok(456), '', [], false],
+    ['Resguardo: https.post lanza', true, () => { throw new Error('SSS_REQUEST_TIME_EXCEEDED'); }, () => ok(456), '', [], false],
+    ['sin config de resguardo automatico', false, () => ok(123), () => ok(456), '', [], false],
+    ['Pago responde {error}', true, () => ok(123), () => ok({ error: 'sin cuenta' }), '', [], false],
+    ['Pago: https.post lanza', true, () => ok(123), () => { throw new Error('timeout'); }, '', [], false],
+    ['Detalle fallo antes (D1): sigue', true, () => ok(123), () => ok(456), '', ['Crear Retencion Detalle: codigo HTTP 500'], false],
+    ['escribir el estado lanza (campo inexistente)', true, () => ok({ error: 'x' }), () => ok(456), '', [], true]
+  ];
+  for (const [nombre, cfgResguardo, rResguardo, rPago, estadoPrevio, fallasPrevias, estadoLanza] of escenarios) {
+    const llamados = []; const escrituras = []; const logs = [];
+    const respuestas = { customscript_l598_crear_resguardo_sl_v2: rResguardo, customscript_l598_crear_pago_factura_slv: rPago };
+    const record = {
+      load: () => ({ id: 9, getValue: () => '', getLineCount: () => 0, getSublistValue() {} }),
+      submitFields: (o) => { if (o.values.custbody_l598_estado_retencion !== undefined) { if (estadoLanza) throw new Error('INVALID_FLD'); escrituras.push(JSON.stringify(o.values.custbody_l598_estado_retencion)); } }
+    };
+    const search = { Operator: {}, createFilter: (o) => o,
+      lookupFields: (o) => (o.type === 'vendor' ? {} : { recordtype: 'vendorbill' }),
+      // la config del resguardo automatico varia por escenario; la del pago automatico siempre esta activa
+      create: (o) => ({ run: () => ({ getRange: () => [{ getValue: () => (o.columns[0] === 'custrecord_l598_conf_proc_ret_cal_res_au' ? cfgResguardo : true) }] }) }) };
+    const runtime = { getCurrentUser() { return 1; }, getCurrentScript() { return { getParameter() { return null; } }; } };
+    const url = { resolveScript: (o) => o.scriptId };
+    const https = { post: (o) => { llamados.push(o.url.replace('customscript_l598_', '').replace('_sl_v2', '').replace('_slv', '')); return respuestas[o.url](); } };
+    const logsFn = { debug() {}, audit() {}, error(t, m) { logs.push(t + ' :: ' + m); } };
+    let src = fuente;
+    const idx = [...src.matchAll(/\n\s*return \{\s*\n/g)].pop().index;
+    src = src.slice(0, idx) + '\nglobalThis.__t={procesarPostRetencion};\n' + src.slice(idx);
+    let factory; new Function('define', 'log', src)((_d, fn) => { factory = fn; }, logsFn);
+    factory(logsFn, record, search, runtime, {}, {}, url, https);
+    const fallas = [...fallasPrevias];
+    let lanza = '';
+    try {
+      globalThis.__t.procesarPostRetencion({ idCTRetencion: 'x', idRetencionNueva: 9, subsidiaria: 1, recType: 'vendorbill', entity: 1, moneda: 1, memo: 'm', recId: 5,
+        tipoTransaccionOriginal: 'vendorbill', idTransaccionOriginal: 5, objRecord: { getValue: () => estadoPrevio }, fallas });
+    } catch (e) { lanza = ' LANZA ' + e.message; }
+    fila(nombre, 'llama: ' + (llamados.join(' + ') || '(ninguno)'), 'estado=' + (escrituras.join(',') || '(no escribe)').slice(0, 60) + lanza);
+  }
+  // D4: el link se graba antes de llamar a los Suitelets 2 a 4
+  const iLink = fuente.indexOf('"custbody_l598_link_retencion": idRetencionNueva');
+  const iDet = fuente.indexOf('nombre: "Crear Retencion Detalle"');
+  fila('D4: link antes de Crear Retencion Detalle', 'n/a', iLink > 0 && iLink < iDet ? 'SI' : 'NO (revisar)');
+  fila('D4: link grabado una sola vez', 'n/a', (fuente.match(/"custbody_l598_link_retencion": idRetencionNueva/g) || []).length);
 }
