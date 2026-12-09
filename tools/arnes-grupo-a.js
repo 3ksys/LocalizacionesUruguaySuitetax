@@ -610,7 +610,7 @@ console.log('\n=== CDF-B2 diagnostico de solo lectura (diagnosticoB2) ===');
 // el valor que queda escrito en custbody_l598_valor_unidad_indexada.
 console.log('\n=== SUI-A1 / A4 / A3: valor escrito en custbody_l598_valor_unidad_indexada ===');
 {
-  const REV_SUI = { antes: 'HEAD', despues: 'WORKTREE' };
+  const REV_SUI = { antes: '60d1168~1', despues: '60d1168' };
   const escenarios = [
     // [nombre, tipoContexto, config FE TAFACE?, rate de la SS de config UI, rate de exchangeRate, valor actual del campo]
     ['create, exchangeRate 1234.5678', 'create', false, null, 1234.5678, ''],
@@ -637,11 +637,11 @@ console.log('\n=== SUI-A1 / A4 / A3: valor escrito en custbody_l598_valor_unidad
     const newRecord = { id: 5, type: 'invoice', getValue: ({ fieldId }) => (fieldId === 'custbody_l598_valor_unidad_indexada' ? actual : ''),
       setValue: (o) => escrito.push(o.value + ' [setValue]') };
     const log = { debug() {}, audit() {}, error(_t, m) { logs.push(String(m)); } };
-    let src = rev === 'WORKTREE' ? require('fs').readFileSync(FILE.sui, 'utf8') : execFileSync('git', ['show', `${rev}:${FILE.sui}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    let src = execFileSync('git', ['show', `${rev}:${FILE.sui}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
     const idx = [...src.matchAll(/\n\s*return \{\s*\n/g)].pop().index;
     src = src.slice(0, idx) + '\nglobalThis.__t={afterSubmit:typeof afterSubmit!=="undefined"?afterSubmit:null,beforeSubmit:typeof beforeSubmit!=="undefined"?beforeSubmit:null};\n' + src.slice(idx);
     let factory; new Function('define', 'log', src)((_d, fn) => { factory = fn; }, log);
-    if (rev === 'WORKTREE') factory(utilities, runtime, currency, error); else factory(record, utilities, runtime, currency);
+    if (rev === REV_SUI.despues) factory(utilities, runtime, currency, error); else factory(record, utilities, runtime, currency);
     const ue = globalThis.__t.beforeSubmit || globalThis.__t.afterSubmit;
     let lanza = '';
     try { ue({ type: tipo, newRecord }); } catch (e) { lanza = ' LANZA: ' + e.name; }
@@ -655,7 +655,7 @@ console.log('\n=== SUI-A1 / A4 / A3: valor escrito en custbody_l598_valor_unidad
 // Se ejecuta la funcion REAL con un ResultSet simulado de N filas.
 console.log('\n=== CRT-A7 obtenerTodosLosResultados (filas leidas de un ResultSet de N filas) ===');
 {
-  const t = cargar('crt', 'WORKTREE', ['obtenerTodosLosResultados'], injCrt({})).t;
+  const t = cargar('crt', '60d1168', ['obtenerTodosLosResultados'], injCrt({})).t;
   const resultSet = (n) => ({ getRange: ({ start, end }) => Array.from({ length: Math.max(0, Math.min(end, n) - start) }, (_, i) => start + i) });
   for (const n of [0, 1, 999, 1000, 1001, 2500]) {
     const antes = resultSet(n).getRange({ start: 0, end: 1000 }).length;
@@ -666,6 +666,6 @@ console.log('\n=== CRT-A7 obtenerTodosLosResultados (filas leidas de un ResultSe
   let lanza = '(no lanza)';
   try { t.obtenerTodosLosResultados({ getRange() { throw new Error('SSS_SEARCH_ERROR'); } }); } catch (e) { lanza = 'lanza ' + e.message; }
   fila('la busqueda lanza una excepcion', 'propaga', lanza);
-  const fuente = require('fs').readFileSync(FILE.crt, 'utf8');
+  const fuente = execFileSync('git', ['show', '60d1168:' + FILE.crt], { encoding: 'utf8', maxBuffer: 1 << 26 });
   fila('usos de obtenerTodosLosResultados (sitios)', 'n/a', (fuente.match(/obtenerTodosLosResultados\(/g) || []).length - 1);
 }

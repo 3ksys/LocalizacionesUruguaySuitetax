@@ -183,3 +183,11 @@ Contexto UAT: la Orden de Venta existe y es re-guardable; la ND e-Ticket **no ex
 5. **¿Por qué la OV de UAT no disparó la validación 5000 UI?** (¿flag e-Ticket false en OV, o CL sin deployment en `salesorder`?) — confirmar deployments del CL `URU - Validaciones por transacciones mayor a 5000 ui`.
 6. **¿Qué record type es la ND e-Ticket en esta implementación** (invoice con tipo de comprobante localizado vs `customtransaction`)? Define dónde habría que deployar cualquier fix de SUI-A2.
 7. **Moneda `UI` y cotización diaria**: ¿qué pasa un día sin cotización cargada por la integración BCU? (activa SUI-A3(b); hoy el fallo sería silencioso salvo por el `log.error` del catch general).
+
+## Aplicados SUI-A1, SUI-A4 y SUI-A3 (UserEvent) — 2026-12-09
+
+- **Cambio (`60d1168`):** `L598 - Setear Unidad Indexada_REF.js` pasa de `afterSubmit` + `record.submitFields` a `beforeSubmit` + `newRecord.setValue`. Se quita `ignoreMandatoryFields` (Producto: no hace falta). Ya no importa `N/record`; importa `N/error`.
+- **SUI-A3, regla elegida:** si no hay tasa válida y el campo `custbody_l598_valor_unidad_indexada` está vacío, se frena el guardado con el error `L598_UI_SIN_TASA_VALIDA`. Si el campo ya tiene valor, se registra el motivo y se conserva, para no bloquear la edición de documentos viejos. Producto pidió frenar "antes de persistir"; esta regla es una interpretación de Mobeats y queda a confirmar.
+- **Validación:** `tools/arnes-grupo-a.js`, sección SUI. Con tasa válida el valor escrito es idéntico al original (create, edit y TAFACE); `xedit` y `delete` se ignoran como antes; sin tasa y con el campo vacío lanza el error; con el campo cargado no lanza ni escribe.
+- **Cambio de comportamiento:** una excepción de `currency.exchangeRate` o una SS vacía, que antes dejaba el campo vacío sin aviso, ahora impide guardar si el campo está vacío.
+- **Falta:** la parte Client Script de SUI-A3 y SUI-A2 (poblar el campo en pantalla antes de la regla de 5.000 UI). No está en el repo como `_REF`. No probado en la cuenta.

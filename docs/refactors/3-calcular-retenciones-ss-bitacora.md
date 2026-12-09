@@ -214,3 +214,10 @@ Estado ANTES: SIN INFORMAR A DGI, 09/11/2026, proveedor "a proveedor 12", USD. *
 - **Validación:** `tools/arnes-grupo-a.js`, sección CRT-A9 (antes `a510ca7~1`, después `a510ca7`). Datos completos: JSON idéntico. Columna 2 nula: antes `TypeError` y el campo quedaba sin setear; ahora se setea con `"col2": ""`. Columna 10 nula: igual.
 - **Observación (comportamiento previo, sin cambiar):** un valor `"-,5"` se guarda como `"0-,5"`, porque el `"0"` se antepone al signo. Producto pidió no cambiar el armado del JSON.
 - **Pendiente:** subir a la cuenta y validar con un Resguardo real que el JSON salga igual que hoy.
+
+## CRT-A7 — paginación de lecturas de 1000 — 2026-12-09
+
+- **Cambio (`60d1168`):** `obtenerTodosLosResultados` lee el ResultSet completo de a 1000. Se usa en el detalle de retenciones del Resguardo (`customrecord_l598_ret_detalle`) y en el borrado de Resguardo (`customsearch_l598_ret_detalle_w_resg`). Mismo patrón que TRS-A7, con bucle local.
+- **ERR002 no se pagina:** esa búsqueda solo pregunta si hay al menos una fila; con la primera página alcanza y no cambia el resultado.
+- **Validación:** `tools/arnes-grupo-a.js`, sección CRT-A7. Con 0, 1, 999 y 1000 filas lee lo mismo que antes; con 1001 lee 1001 (antes 1000) y con 2500 lee 2500 (antes 1000); orden preservado; la excepción de la búsqueda se propaga. No probado en la cuenta: no hay volumen de más de 1000 detalles.
+- **Producto:** Alexander Huaman aprobó (planilla 2026-12-09). Va junto con CRT-A9, ya aplicado.
