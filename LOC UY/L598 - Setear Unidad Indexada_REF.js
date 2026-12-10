@@ -54,7 +54,11 @@
  *       Client Script no esta en este archivo.
  *
  * Pendientes de este script:
- *   D6  columnas de SS por nombre — bloqueado por duda abierta #3.
+ *   D6  columnas de las 2 saved searches de configuracion por ID de campo, no por posicion
+ *       (columns[2]). Aprobado por Producto. Verificado en la cuenta el 2026-12-10: ambas
+ *       son campos propios del registro, sin join ni resumen:
+ *         customsearch_l598_config_ui_seteo_ui -> custrecord_3k_config_ui_valor
+ *         customsearch_l598_config_fe_seteo_ui  -> custrecord_l598_conf_factura_elec_integr
  *   B1  SS -> SuiteQL/N/cache — 🔴 requiere aprobación de Tekiio.
  *   B2  memoizar l598esOneworld — vía utilities_REF, coordinado.
  *   A2  Client Script — registro de aprobaciones.
@@ -139,6 +143,7 @@ define(['L598/utilities', 'N/runtime', 'N/currency', 'N/error'],
 
         /**
          * Lee una columna de la primera fila de una saved search (vía searchSavedPro).
+         * SUI-D6: la columna se pide por el ID del campo, no por su posición en search.columns.
          *
          * Devuelve `undefined` si la búsqueda falló o no trajo filas. Ese sentinela
          * es deliberado: los dos llamadores necesitan distinguir "sin resultado" de
@@ -148,16 +153,16 @@ define(['L598/utilities', 'N/runtime', 'N/currency', 'N/error'],
          *
          * @param {string} idSavedSearch
          * @param {Array|null} filtros     - formato de searchSavedPro
-         * @param {number} indiceColumna   - posición en search.columns (D6 pendiente: por nombre)
+         * @param {string} idCampo         - ID del campo de la columna (SUI-D6; antes era la posición en search.columns)
          * @param {string} nombreLog       - título del log.error, igual al del original
          */
-        function leerPrimeraFila(idSavedSearch, filtros, indiceColumna, nombreLog) {
+        function leerPrimeraFila(idSavedSearch, filtros, idCampo, nombreLog) {
             try {
                 const respuesta = utilities.searchSavedPro(idSavedSearch, filtros);
 
                 if (!respuesta.error && !utilities.isEmpty(respuesta.objRsponseFunction.result) && respuesta.objRsponseFunction.result.length > 0) {
                     return respuesta.objRsponseFunction.result[0].getValue({
-                        name: respuesta.objRsponseFunction.search.columns[indiceColumna]
+                        name: idCampo
                     });
                 }
             } catch (e) {
@@ -178,14 +183,14 @@ define(['L598/utilities', 'N/runtime', 'N/currency', 'N/error'],
                 filtrosConfiguracionFE.push(filtroSubsidiaria);
             }
 
-            const tipoIntegracionFE = leerPrimeraFila('customsearch_l598_config_fe_seteo_ui', filtrosConfiguracionFE, 2, 'consultaConfigFE');
+            const tipoIntegracionFE = leerPrimeraFila('customsearch_l598_config_fe_seteo_ui', filtrosConfiguracionFE, 'custrecord_l598_conf_factura_elec_integr', 'consultaConfigFE');
 
             return tipoIntegracionFE !== undefined && String(tipoIntegracionFE) === String(parametroTipoIntegracionFE);
         }
 
         function getConfigUnidadIndexada() {
 
-            const valorUnidadIndexada = leerPrimeraFila('customsearch_l598_config_ui_seteo_ui', null, 2, 'getConfigUnidadIndexada');
+            const valorUnidadIndexada = leerPrimeraFila('customsearch_l598_config_ui_seteo_ui', null, 'custrecord_3k_config_ui_valor', 'getConfigUnidadIndexada');
 
             return valorUnidadIndexada !== undefined ? valorUnidadIndexada : '';
         }
