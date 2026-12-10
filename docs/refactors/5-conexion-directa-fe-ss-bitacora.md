@@ -147,4 +147,5 @@ Producto aprobó restaurar la paginación: con más de 1.000 detalles vinculados
 - **Por debajo de 1.000 filas:** devuelve lo mismo, en el mismo orden. Con 1.000 filas exactas pide una página más (vacía).
 - **Costo:** una llamada `getRange` extra por cada 1.000 filas (~10 GU). Con el caso habitual no se nota.
 - **Verificado:** sintaxis (`node --check`) y chequeo de alcance de variables (`tools/scopecheck.py`) sin diferencias respecto al `_REF` anterior.
-- **Pendiente:** subir el `_REF` a la cuenta (archivo 15574) y probar. La prueba con más de 1.000 detalles necesita un Resguardo de ese tamaño; si no es práctico crearlo, alcanza con confirmar que un Resguardo común genera el mismo detalle que antes.
+- **Subido:** archivo 15574 reemplazado el 2026-12-10, verificado por tamaño (372.431 bytes).
+- **Pendiente:** probar. La prueba con más de 1.000 detalles necesita un Resguardo de ese tamaño; si no es práctico crearlo, alcanza con confirmar que un Resguardo común genera el mismo detalle que antes.
