@@ -109,13 +109,15 @@ Marcar `custscript_l598_cdf_ref_diag_b2` (1 `lookupFields` extra por VIEW). Se l
 
 | # | Caso | Resultado esperado | Transacción / log | ✔ |
 |---|---|---|---|---|
-| F1 | Abrir en VIEW un remito enviado | `todosIguales: true`; formato de `shipstatus` en `lookupFields` | | [ ] |
-| F2 | Abrir en VIEW un remito no enviado | `todosIguales: true`; el log sale aunque el beforeLoad corte después | | [ ] |
+| F1 | Abrir en VIEW un remito enviado | `todosIguales: true`; formato de `shipstatus` en `lookupFields` | 2026-12-10, remito 15785 (Shipped): `todosIguales: true`. `load` y `newRecord` devuelven `shipstatus` = `["C","Shipped"]`. **`lookupFields` falla** con `An nlobjSearchColumn contains an invalid column … shipstatus`, así que ningún campo se pudo comparar contra `lookupFields`. | [x] |
+| F2 | Abrir en VIEW un remito no enviado | `todosIguales: true`; el log sale aunque el beforeLoad corte después | 2026-12-10, remito 16340 (Picked): `todosIguales: true`, `shipstatus` = `["A","Picked"]`; el log `DIAG-CDF-B2` salió aunque `getConfigurationFE` cortó con error. | [x] |
 | F3 | (opcional, requiere deployment de Invoice) Factura sin CAE | `todosIguales: true` | | [ ] |
 | F4 | (opcional) Factura con CAE | `todosIguales: true` | | [ ] |
-| F5 | **Desmarcar el parámetro** | — | | [ ] |
+| F5 | **Desmarcar el parámetro** | — | 2026-12-10, deployment `customdeploy_l598_cdf_ref_itemfulfill` (id 352), guardado y verificado desmarcado. | [x] |
 
 Si `todosIguales` es `true` en todos los casos, CDF-B2 se aplica leyendo de `scriptContext.newRecord`, sin `lookupFields`.
+
+**Resultado (2026-12-10, F1 y F2):** `load` y `newRecord` coinciden en los 7 campos en un remito enviado y en uno no enviado. Lo que **no se pudo comparar** es `lookupFields`: el diagnóstico lo pide en una sola llamada con `shipstatus`, y `shipstatus` no es una columna válida de búsqueda en Item Fulfillment, por lo que toda la llamada falló (`lookupFields: "error"` en los 7 campos). Conclusiones: (1) la comparación que importa para CDF-B2 (`load` vs `newRecord`) da igual; (2) `shipstatus` hay que leerlo de `newRecord` (valor `A`/`C`, texto `Picked`/`Shipped`), no por `lookupFields`; (3) el diagnóstico deja sin medir el formato de los campos de lista en `lookupFields` (arrays), que Producto pidió contemplar. F3 y F4 (facturas) no se ejecutaron: no se creó el deployment de Invoice. **Efecto lateral:** cada VIEW con error de configuración de FE hace que el script grabe un registro de LOG de FE (`grabarError`); estas pruebas dejaron los logs 3368, 3369 y 3370 y sus detalles 3377 a 3379. Los remitos usados no tienen configuración de FE completa (16340 sin tipo de comprobante: `Cannot read property 'value' of undefined`; 15785 sin proveedor de FE para el tipo Remito).
 
 ---
 
