@@ -137,3 +137,14 @@ Sin permiso de *Custom Body Fields* ni de *Records Catalog* en el rol de Mobeats
 - **Cambio:** `diagnosticoB2`, activado por el parámetro checkbox `custscript_l598_cdf_ref_diag_b2` (apagado por defecto; solo existe en el `_REF`). En el VIEW, justo después del `record.load` y antes del corte por `shipstatus`, compara para los 7 campos (`shipstatus` solo en itemfulfillment) `getValue`/`getText` de `record.load` contra `newRecord`, y agrega lo que devuelve `search.lookupFields`. Log `DIAG-CDF-B2` (JSON con `todosIguales`, `lookupError` y el detalle por campo). Todo dentro de try/catch: no corta el `beforeLoad` ni escribe. Costo con el parámetro marcado: 1 `lookupFields`.
 - **Validación:** `tools/arnes-grupo-a.js`, sección CDF-B2 diagnóstico: apagado no hace lookup ni log; prendido no lanza ni escribe aunque fallen `lookupFields` o `newRecord.getText`, y detecta diferencias entre `newRecord` y `load`.
 - **Prueba en la cuenta:** crear el parámetro en el Script record del `_REF`, marcarlo y abrir en VIEW una factura sin CAE, una factura con CAE, un remito enviado y un remito no enviado. Si `todosIguales` es `true` en todos, CDF-B2 se aplica leyendo de `newRecord` (sin `lookupFields`); el log también muestra qué formato devuelve `lookupFields` para `shipstatus`.
+
+### CDF-A4 — paginación del detalle de retenciones (2026-12-10)
+
+Producto aprobó restaurar la paginación: con más de 1.000 detalles vinculados a un Resguardo, `getRange({start:0, end:1000})` truncaba el resto sin aviso, en información fiscal de retenciones.
+
+- **Qué se cambió:** en el `_REF`, la lectura de `customsearch_l598_obt_inf_uru_det_ret` (la búsqueda del detalle de retenciones) usa `obtenerTodosLosResultados(resultadoSearch)`, que pagina de a 1.000. Es el mismo helper que CRT-A7.
+- **Por qué no `searchSavedPro`:** Producto dejó abierto reactivarlo "tras verificar que mantenga filtros y columnas". Se prefirió paginar el mismo `ResultSet`: el filtro por `internalid` que se empuja a la búsqueda, las columnas y su orden (`columna[1]` a `[4]`) no cambian, y una excepción de la búsqueda se propaga igual que antes. `searchSavedPro` devuelve un objeto de error en vez de lanzar, lo que cambiaría el manejo de fallos.
+- **Por debajo de 1.000 filas:** devuelve lo mismo, en el mismo orden. Con 1.000 filas exactas pide una página más (vacía).
+- **Costo:** una llamada `getRange` extra por cada 1.000 filas (~10 GU). Con el caso habitual no se nota.
+- **Verificado:** sintaxis (`node --check`) y chequeo de alcance de variables (`tools/scopecheck.py`) sin diferencias respecto al `_REF` anterior.
+- **Pendiente:** subir el `_REF` a la cuenta (archivo 15574) y probar. La prueba con más de 1.000 detalles necesita un Resguardo de ese tamaño; si no es práctico crearlo, alcanza con confirmar que un Resguardo común genera el mismo detalle que antes.

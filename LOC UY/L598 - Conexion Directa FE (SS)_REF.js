@@ -93,6 +93,14 @@
  *           percepciones. Sin cambio observable hoy: los codigos del acumulador
  *           son unicos por construccion, asi que el flag solo corta el loop en la
  *           primera (unica) coincidencia.
+ *   CDF-A4  detalle de retenciones del resguardo (customsearch_l598_obt_inf_uru_det_ret):
+ *           getRange({start:0, end:1000}) -> obtenerTodosLosResultados(), que pagina de a
+ *           1000. Aprobado por Producto (2026-12): con mas de 1000 detalles el resto se
+ *           perdia sin aviso. Misma busqueda, mismo filtro, mismas columnas y mismo orden;
+ *           por debajo de 1000 filas devuelve exactamente lo mismo. Se pagina el mismo
+ *           ResultSet en vez de reactivar utilities.searchSavedPro: asi no cambian filtros,
+ *           columnas ni el manejo de errores (searchSavedPro devuelve un objeto de error
+ *           en vez de lanzar). Cada pagina extra consume governance (~10 GU por 1000 filas).
  *
  * DESVIO DE DEPLOY (no de refactor): los IDs de parametro de script son unicos
  * en la cuenta y pertenecen al Script record ORIGINAL; el _REF no puede
@@ -1591,6 +1599,32 @@
             return new Date(companyDateTime);
         }
 
+        /**
+         * CDF-A4: lee un ResultSet completo paginando de a 1000 (el maximo de getRange por llamada).
+         * Antes se leia solo getRange({start:0, end:1000}) y pasadas las 1000 filas el resto se perdia sin aviso.
+         * Por debajo de 1000 filas devuelve lo mismo, en el mismo orden. Una excepcion de la busqueda se propaga igual que antes.
+         * @param {*} resultSet resultado de search.run()
+         * @returns {*[]} todas las filas, en el orden en que las devuelve la busqueda
+         */
+        function obtenerTodosLosResultados(resultSet) {
+            const PASO = 1000;
+            const resultados = [];
+            let indice = 0;
+            let pagina;
+
+            do {
+                pagina = resultSet.getRange({ start: indice, end: indice + PASO });
+
+                for (let i = 0; pagina && i < pagina.length; i++) {
+                    resultados.push(pagina[i]);
+                }
+
+                indice += PASO;
+            } while (pagina && pagina.length === PASO);
+
+            return resultados;
+        }
+
         function padding_left(s, c, n) {
 
             if (!s || !c || s.toString().length >= n) {
@@ -2888,10 +2922,8 @@
 
                                                             loadSearch.filters.push(filtronuevo);
                                                             const resultadoSearch = loadSearch.run();
-                                                            const searchResult = resultadoSearch.getRange({
-                                                                start: 0,
-                                                                end: 1000
-                                                            });
+                                                            // CDF-A4: era getRange({start:0, end:1000}) sin paginar.
+                                                            const searchResult = obtenerTodosLosResultados(resultadoSearch);
 
                                                             log.debug("Linea 2580", "loadSearch: " + JSON.stringify(searchResult) + " / searchResult.length: " + searchResult.length);
 
