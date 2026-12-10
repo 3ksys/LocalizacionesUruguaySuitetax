@@ -86,7 +86,7 @@ El hallazgo de mayor valor no es de performance: este script es **el único escr
 | #5 | SUI-D3 | Simplificar chequeos redundantes de resultado (100/107, 133/140) | 🟢 | 🔧 Aplicado |
 | #5 | SUI-D4 | Simplificar el boolean re-chequeado de línea 41 | 🟢 | 🔧 Aplicado |
 | #6 | SUI-D5 | Helper único de desempaquetado de `searchSavedPro` para ambas funciones de config | 🟡 | 🔧 Aplicado |
-| #6 | SUI-D6 | Referenciar la columna de la SS por ID de campo en lugar de `columns[2]` | 🟡 | 🔧 Aplicado en el `_REF` (2026-12-10): Producto aprobó; la duda #3 se resolvió leyendo las 2 búsquedas en la cuenta. `customsearch_l598_config_ui_seteo_ui` → `custrecord_3k_config_ui_valor`; `customsearch_l598_config_fe_seteo_ui` → `custrecord_l598_conf_factura_elec_integr`. Ambas son columnas propias, sin join ni resumen. |
+| #6 | SUI-D6 | Referenciar la columna de la SS por ID de campo en lugar de `columns[2]` | 🟡 | 🔧 Aplicado y subido (2026-12-10, archivo 15571, 9.919 bytes): Producto aprobó; la duda #3 se resolvió leyendo las 2 búsquedas en la cuenta. `customsearch_l598_config_ui_seteo_ui` → `custrecord_3k_config_ui_valor`; `customsearch_l598_config_fe_seteo_ui` → `custrecord_l598_conf_factura_elec_integr`. Ambas son columnas propias, sin join ni resumen. |
 
 ## 3.bis Unidades aplicadas (2026-09-15)
 
