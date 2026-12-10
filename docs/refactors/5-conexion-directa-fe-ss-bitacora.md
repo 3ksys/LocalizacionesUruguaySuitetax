@@ -149,3 +149,13 @@ Producto aprobó restaurar la paginación: con más de 1.000 detalles vinculados
 - **Verificado:** sintaxis (`node --check`) y chequeo de alcance de variables (`tools/scopecheck.py`) sin diferencias respecto al `_REF` anterior.
 - **Subido:** archivo 15574 reemplazado el 2026-12-10, verificado por tamaño (372.431 bytes).
 - **Pendiente:** probar. La prueba con más de 1.000 detalles necesita un Resguardo de ese tamaño; si no es práctico crearlo, alcanza con confirmar que un Resguardo común genera el mismo detalle que antes.
+
+### CDF-B2 — `beforeLoad` lee de `newRecord` (2026-12-10)
+
+Producto aprobó (riesgo bajo: ocurre en el VIEW y no graba nada) con tres condiciones: que `getConfigurationFE` siga funcionando igual desde `afterSubmit`, que se contemple la diferencia de formato entre `lookupFields` y `newRecord`, y que se mantenga la validación de `shipstatus` en remitos.
+
+- **Diagnóstico (F1, F2, F5 del [plan de pruebas](../plan-pruebas-2026-11-26.md)):** en un remito Picked (16340) y uno Shipped (15785), `record.load` y `newRecord` dieron valores y textos idénticos en los 7 campos, incluido `shipstatus` (`["A","Picked"]` y `["C","Shipped"]`). `lookupFields` no pudo compararse: `shipstatus` no es columna válida de búsqueda en Item Fulfillment y tumbó toda la llamada.
+- **Qué se cambió:** en `beforeLoad`, `record.load({type, id})` → `scriptContext.newRecord` (ahorra 10 GU por VIEW). La validación de `shipstatus` sigue leyendo `shipstatus` del mismo objeto. Se retiró `diagnosticoB2`.
+- **Qué NO se cambió:** `getConfigurationFE` (conserva su `search.lookupFields`, que no pide `shipstatus`) y el `record.load` del `afterSubmit`, que necesita un registro editable para guardar. Hacer que `getConfigurationFE` también lea de `newRecord` exige emular el formato de `lookupFields` (arrays `[{value,text}]` en los selects) y no se midió; queda como cambio aparte.
+- **Prueba de humo (remito 15785, Shipped):** el log del `beforeLoad` sale con los mismos mensajes y el mismo resultado que antes del cambio (error de configuración de FE por falta de proveedor para el tipo Remito, esperado en esta cuenta). El botón "Generar CAE 2.0" no apareció antes ni ahora por ese mismo motivo; falta probarlo en un remito con configuración de FE completa.
+- **Subido:** archivo 15574 reemplazado el 2026-12-10, verificado por tamaño (369.777 bytes).

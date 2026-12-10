@@ -109,7 +109,7 @@ Anatomía del costo del `afterSubmit` (explica los 11-21s medidos): `record.load
 | Criterio | ID | Qué se modifica | Riesgo | Estado |
 |---|---|---|:--:|:--:|
 | #2 Governance | CDF-B1 | Migrar `customsearch_l598_trans_gen_cae_con_dire` (89 col. posicionales) a SuiteQL/Workbook — **propuesta dedicada**, prioridad v2 del cliente | 🔴 | ⏳ Propuesto |
-| #2 Governance | CDF-B2 | `beforeLoad`: reemplazar `record.load` completo por el `lookupFields` que ya existe en `getConfigurationFE` (una sola consulta) | 🟡 | ⏳ Excluido (tipos de campo a confirmar; ver bitácora) |
+| #2 Governance | CDF-B2 | `beforeLoad`: reemplazar `record.load` completo por `scriptContext.newRecord` (se descartó `lookupFields`) | 🟡 | 🔧 Aplicado y subido (2026-12-10, archivo 15574, 369.777 bytes). `getConfigurationFE` y el `afterSubmit` no se tocaron. Ver bitácora. |
 | #2 Governance | CDF-B3 | Memoizar `l598esOneworld()` por ejecución (hoy 2-3 búsquedas idénticas por evento) | 🟢 | 🔧 Aplicado |
 | #2 Governance | CDF-B4 | Cachear timezone en `parseDate` (elimina `config.load` por cada log FE) + quitar cálculo muerto `companyDateTime2` | 🟢 | 🔧 Aplicado |
 | #2 Governance | CDF-B7 | `utilities_REF`: `armarArreglosSS` bajo demanda en `searchSavedPro` | 🟡 | ⏳ Requiere `utilities_REF` |
