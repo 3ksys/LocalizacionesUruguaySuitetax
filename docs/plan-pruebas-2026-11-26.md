@@ -105,6 +105,14 @@ Marcar `custscript_l598_trs_diag_a1_ref` solo durante la ventana de prueba (~50 
 | D7 | Invoice con un grupo cuyos miembros tienen tax codes distintos | Caso 3K (§4 de la [propuesta TRS-D1](propuestas/TRS-D1-dueno-unico-tax-codes.md)): código guardado aplanado vs resuelto; `ind_facturacion` y `cod_perc_ret_cred` iguales a afterSubmit | **No ejecutado.** Por UI no se pudo elegir un ítem de grupo: el campo Item de la línea no recibe texto, Add Multiple no lista grupos y la lista desplegable es larga | Pendiente: lo corre alguien con acceso que pueda cargar el grupo (hay ítems "Artículo de grupo ventas QA Com x-Ven y" en la cuenta) | [ ] |
 | D8 | **Desmarcar el parámetro** | — | 2026-12-11: desmarcado en los deployments 361 (Invoice) y 362 (Credit Memo); verificado en vista en el 361 | — | [x] |
 
+### SUI-D6 — Setear Unidad Indexada (lectura por ID de campo)
+
+Deployment `customdeploy_3k_sui_ref_salesorder` (id 346, Sales Order, Testing, audiencia solo Mobeats). El script solo loguea errores (SUI-D2), así que un log vacío significa sin errores.
+
+| # | Caso | Resultado esperado | Transacción / log | ✔ |
+|---|---|---|---|---|
+| U1 | Alta de un Sales Order como rol Mobeats, partiendo de una copia con el campo vacío | `custbody_l598_valor_unidad_indexada` cargado; sin `log.error` en el deployment 346 | 2026-12-11, Sales Order nº 58 (id 16350), copia del nº 55 (id 16339). El nº 55 tiene "URU-VALOR UNIDAD INDEXADA" vacío; el nº 58 quedó con **4,1488**. Execution Log del 346: sin registros (sin errores). Las dos búsquedas se leyeron por ID de campo | [x] |
+
 ### CDF-B2 — diagnóstico
 
 Marcar `custscript_l598_cdf_ref_diag_b2` (1 `lookupFields` extra por VIEW). Se lee el log `DIAG-CDF-B2`.
