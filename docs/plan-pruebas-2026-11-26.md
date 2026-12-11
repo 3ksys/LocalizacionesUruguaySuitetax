@@ -65,17 +65,17 @@ Por cada prueba anotar: número e id interno de la transacción, hora, rol y el 
 
 | # | Caso | Resultado esperado | Transacción / log | ✔ |
 |---|---|---|---|---|
-| C1 | Crear un URU-Resguardo nuevo desde una factura de compra con retenciones | `custbody_l598_resguardo_ret_det_json` cargado, misma estructura (`col0`…`col10`) que un resguardo anterior; sin log "Excepcion grabando transaccion" | | [ ] |
-| C2 | Misma corrida, revisar el log completo | Sin errores nuevos (CRT-B1 solo borró líneas comentadas) | | [ ] |
+| C1 | Crear un URU-Resguardo nuevo desde una factura de compra con retenciones | `custbody_l598_resguardo_ret_det_json` cargado, misma estructura (`col0`…`col10`) que un resguardo anterior; sin log "Excepcion grabando transaccion" | **No concluyente (2026-12-11).** Vendor Bill nº 586 (id 16351, con códigos de retención IRAE 6, IRNR 8, IRPF 1, IVA 4). Se apretó "Calcular Retenciones" y se aceptó la confirmación ("el proceso puede demorar unos segundos"). Después: sin URU-Retención vinculada, "URU-Retencion Detalle (0)", y el deployment 356 (URU-Resguardo) sin ningún log. El deployment 353 (Vendor Bill) solo muestra `beforeLoad`/`afterSubmit` del propio bill. No se generó ningún resguardo con el rol de Mobeats; pendiente revisar con Producto/Tekiio el requisito (búsqueda guardada id 20 desalineada, según la bitácora de CRT) | [ ] |
+| C2 | Misma corrida, revisar el log completo | Sin errores nuevos (CRT-B1 solo borró líneas comentadas) | 2026-12-11, deployment 353 tras la corrida del Bill 586: sin ningún log de error; `beforeLoad` y `afterSubmit` corren normales con CRT-B1 aplicado (el botón se muestra). Solo cubre el camino del bill, no el del resguardo | [x] |
 
 ### ARI-B5 y ARI-A6 — Asignar Rubro IVA
 
 | # | Caso | Resultado esperado | Transacción / log | ✔ |
 |---|---|---|---|---|
 | A1 | Vendor Bill con una línea de ítem y una de gasto | `URU-RUBRO IVA` y su equivalente iguales a la caracterización previa (505 / 502) | 2026-12-11, Vendor Bill nº 586 (id 16351, ref `ari-a1`), copia de la #583 (`ac6-ref`): ítem y las 2 líneas de gasto (Utilities / Tasa Mínima y Office Expense / Tasa Básica) quedan con rubro **505 \| IVA Compras Plaza Tasa Básica**, igual que la #583. Sin errores visibles al guardar | [x] |
-| A2 | Vendor Bill con un ítem de publicidad, parámetro `custscript_l598_rubro_publicidad_ref` cargado | La línea de publicidad recibe el rubro del parámetro (sin cambios) | | [ ] |
-| A3 | Vaciar el parámetro en `customdeploy_l598_ari_ref_vendorbill`, repetir A2 | El rubro IVA de la línea de publicidad **no se borra**; log.error "Parametro ... vacio en el deployment" | | [ ] |
-| A4 | **Volver a cargar el valor del parámetro** | Deployment igual al original | | [ ] |
+| A2 | Vendor Bill con un ítem de publicidad, parámetro `custscript_l598_rubro_publicidad_ref` cargado | La línea de publicidad recibe el rubro del parámetro (sin cambios) | **Bloqueado por rol (2026-12-11).** El rol de Mobeats no puede buscar el flag "UY - Aplica Conceptos de Publicidad" de ítems ni de cuentas (no aparece como criterio) y no se modifican ítems ni cuentas compartidas. Hace falta que Tekiio indique un ítem o cuenta con el flag marcado | [ ] |
+| A3 | Vaciar el parámetro en `customdeploy_l598_ari_ref_vendorbill`, repetir A2 | El rubro IVA de la línea de publicidad **no se borra**; log.error "Parametro ... vacio en el deployment" | Bloqueado por lo mismo que A2 | [ ] |
+| A4 | **Volver a cargar el valor del parámetro** | Deployment igual al original | No aplica: el parámetro no se tocó (A3 no se ejecutó) | [ ] |
 
 ### TRS-D1 — Transacción (Servidor)
 
@@ -83,10 +83,10 @@ Requiere 2.3 y 2.4. Comparar contra una invoice con la misma estructura guardada
 
 | # | Caso | Resultado esperado | Transacción / log | ✔ |
 |---|---|---|---|---|
-| T1 | Invoice con ítems simples | Columnas de código y tasa correctas (las escribe STC); `ind_facturacion`, `cod_perc_ret_cred` y monto en letras iguales al original | | [ ] |
+| T1 | Invoice con ítems simples | Columnas de código y tasa correctas (las escribe STC); `ind_facturacion`, `cod_perc_ret_cred` y monto en letras iguales al original | 2026-12-11, Invoices 811 (id 16347) y 812 (id 16349): código 26 y tasa 22 %, `ind_facturacion` 3 y monto en letras correctos en el diagnóstico `DIAG-TRS-A1` (mismos valores en `beforeSubmit` y `afterSubmit`). No se comparó contra una factura guardada con el original (los originales no corren para Mobeats) | [x] |
 | T2 | Invoice con un grupo de ítems | Encabezado del grupo y miembros con código y tasa; mismos `ind_facturacion` que el original | | [ ] |
 | T3 | Invoice con un ítem de descuento después de un ítem | El descuento hereda código y tasa de la línea anterior; resto igual al original | | [ ] |
-| T4 | Log del `_REF` | Sin `setSublistValue` de código/tasa desde Transacción; sin errores nuevos | | [ ] |
+| T4 | Log del `_REF` | Sin `setSublistValue` de código/tasa desde Transacción; sin errores nuevos | 2026-12-11: revisión de código (el `_REF` ya no escribe `custcol_l598_codigo_impuesto` ni `_tasa_impuesto`; comentario TRS-D1 en el encabezado y en ~L2318) y logs de las invoices 811/812 sin errores nuevos | [x] |
 
 ### TRS-A1 (paso 1) — diagnóstico
 
