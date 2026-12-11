@@ -72,7 +72,7 @@ Por cada prueba anotar: número e id interno de la transacción, hora, rol y el 
 
 | # | Caso | Resultado esperado | Transacción / log | ✔ |
 |---|---|---|---|---|
-| A1 | Vendor Bill con una línea de ítem y una de gasto | `URU-RUBRO IVA` y su equivalente iguales a la caracterización previa (505 / 502) | | [ ] |
+| A1 | Vendor Bill con una línea de ítem y una de gasto | `URU-RUBRO IVA` y su equivalente iguales a la caracterización previa (505 / 502) | 2026-12-11, Vendor Bill nº 586 (id 16351, ref `ari-a1`), copia de la #583 (`ac6-ref`): ítem y las 2 líneas de gasto (Utilities / Tasa Mínima y Office Expense / Tasa Básica) quedan con rubro **505 \| IVA Compras Plaza Tasa Básica**, igual que la #583. Sin errores visibles al guardar | [x] |
 | A2 | Vendor Bill con un ítem de publicidad, parámetro `custscript_l598_rubro_publicidad_ref` cargado | La línea de publicidad recibe el rubro del parámetro (sin cambios) | | [ ] |
 | A3 | Vaciar el parámetro en `customdeploy_l598_ari_ref_vendorbill`, repetir A2 | El rubro IVA de la línea de publicidad **no se borra**; log.error "Parametro ... vacio en el deployment" | | [ ] |
 | A4 | **Volver a cargar el valor del parámetro** | Deployment igual al original | | [ ] |
