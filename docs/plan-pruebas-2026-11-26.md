@@ -90,18 +90,20 @@ Requiere 2.3 y 2.4. Comparar contra una invoice con la misma estructura guardada
 
 ### TRS-A1 (paso 1) — diagnóstico
 
+**Resultado parcial (2026-12-10 y 2026-12-11):** en factura (alta, edición con cambio de cantidad, descuento de cabecera y envío) y en nota de crédito nueva, `beforeSubmit` ya ve los `taxdetails` y calcula los mismos códigos de impuesto, `ind_facturacion` y monto en letras que `afterSubmit`. `nro_comprobante` depende del id del registro (no existe en un alta antes de guardar), así que se queda en `afterSubmit`. **No probado:** grupo de ítems con tax codes distintos (D7), nota de crédito aplicada a una factura (D6), edición sin cambios (D2).
+
 Marcar `custscript_l598_trs_diag_a1_ref` solo durante la ventana de prueba (~50 GU extra por guardado). Se leen los logs `DIAG-TRS-A1 beforeSubmit` y `DIAG-TRS-A1 afterSubmit`.
 
-| # | Caso | Pregunta que responde | Transacción / log | ✔ |
-|---|---|---|---|---|
-| D1 | Invoice: alta por UI | ¿Están los taxdetails en beforeSubmit? | | [ ] |
-| D2 | Invoice: edición sin cambios | Ídem | | [ ] |
-| D3 | Invoice: edición cambiando cantidad y artículo | Ídem | | [ ] |
-| D4 | Creditmemo: alta | Ídem | | [ ] |
-| D5 | Invoice con descuento de cabecera, envío y total con 1 decimal | Pregunta 10: ¿`total` y monto en letras iguales entre beforeSubmit y afterSubmit? | | [ ] |
-| D6 | Creditmemo aplicada a una factura: alta y edición | ¿Hace falta el toggle de aplicaciones? Comparar `apply` y que las aplicaciones queden intactas | | [ ] |
-| D7 | Invoice con un grupo cuyos miembros tienen tax codes distintos | Caso 3K (§4 de la [propuesta TRS-D1](propuestas/TRS-D1-dueno-unico-tax-codes.md)): código guardado aplanado vs resuelto; `ind_facturacion` y `cod_perc_ret_cred` iguales a afterSubmit | | [ ] |
-| D8 | **Desmarcar el parámetro** | — | | [ ] |
+| # | Caso | Pregunta que responde | Transacción / log | Resultado | ✔ |
+|---|---|---|---|---|---|
+| D1 | Invoice: alta por UI | ¿Están los taxdetails en beforeSubmit? | Factura 811 (id 16347), copia de la 808. 2026-12-10, deployment 361 | **Sí.** `taxdetails:1`; código 26, tasa 22, `ind_facturacion` 3 y monto en letras iguales entre beforeSubmit y afterSubmit. Única diferencia: `nroComprobante` (beforeSubmit trae el de la factura copiada, 16341; afterSubmit el id nuevo, 16347) | [x] |
+| D2 | Invoice: edición sin cambios | Ídem | Factura 811. Guardó sin errores; su log quedó fuera de las 25 líneas visibles del Execution Log | No se pudo leer | [ ] |
+| D3 | Invoice: edición cambiando cantidad y artículo | Ídem | Factura 811, cantidad 1 → 2 (total 135,42 → 270,84). Solo se cambió la cantidad, no el artículo | **Igual que D1** (códigos, tasa, `ind_facturacion` y monto en letras "SON DOSCIENTOS SETENTA CON 84/100"). En edición `nroComprobante` no difiere | [x] |
+| D4 | Creditmemo: alta | Ídem | Credit Memo nº 259 (id 16348), nuevo (no transformado), total 135,42. 2026-12-11, deployment 362 (creado para esta prueba, `customdeploy_l598_trs_ref_creditmemo`) | **Igual que D1.** beforeSubmit ve taxdetails, sublista `apply` y los mismos códigos y monto en letras que afterSubmit. `nroComprobante` vacío en beforeSubmit, 16348 en afterSubmit | [x] |
+| D5 | Invoice con descuento de cabecera, envío y total con 1 decimal | Pregunta 10: ¿`total` y monto en letras iguales entre beforeSubmit y afterSubmit? | Factura 812 (id 16349): subtotal 222,00, descuento -10,50, envío 20,00, IVA 46,53, total 278,03. 2026-12-11. El total tiene 2 decimales (no 1) | **Sí, iguales.** `total` 278,03 y "SON DOSCIENTOS SETENTA Y OCHO CON 03/100" en ambos. `nroComprobante` difiere como en D1 | [x] |
+| D6 | Creditmemo aplicada a una factura: alta y edición | ¿Hace falta el toggle de aplicaciones? Comparar `apply` y que las aplicaciones queden intactas | **No ejecutado.** El Credit Memo de D4 no se aplicó a ninguna factura | Pendiente: requiere un Credit Memo con aplicación (alta y edición) | [ ] |
+| D7 | Invoice con un grupo cuyos miembros tienen tax codes distintos | Caso 3K (§4 de la [propuesta TRS-D1](propuestas/TRS-D1-dueno-unico-tax-codes.md)): código guardado aplanado vs resuelto; `ind_facturacion` y `cod_perc_ret_cred` iguales a afterSubmit | **No ejecutado.** Por UI no se pudo elegir un ítem de grupo: el campo Item de la línea no recibe texto, Add Multiple no lista grupos y la lista desplegable es larga | Pendiente: lo corre alguien con acceso que pueda cargar el grupo (hay ítems "Artículo de grupo ventas QA Com x-Ven y" en la cuenta) | [ ] |
+| D8 | **Desmarcar el parámetro** | — | 2026-12-11: desmarcado en los deployments 361 (Invoice) y 362 (Credit Memo); verificado en vista en el 361 | — | [x] |
 
 ### CDF-B2 — diagnóstico
 
